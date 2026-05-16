@@ -3,8 +3,10 @@
 #include "wifi/WiFiHelper.h"
 #include "firebase/FirebaseHelper.h"
 #include "device/DeviceRegistration.h"
+#include "sensors/TemperatureSensor.h"
 
 const int LED_PIN = 2;
+const int TEMP_SENSOR_PIN = 4;
 
 WiFiCredentials wifiCredentials = {
   WIFI_SSID,
@@ -21,6 +23,9 @@ FirebaseCredentials fbCredentials = {
 WiFiHelper wifi(wifiCredentials);
 FirebaseHelper firebase(fbCredentials);
 DeviceRegistration deviceRegistration(firebase);
+TemperatureSensor tempSensor(TEMP_SENSOR_PIN, firebase);
+
+String currentDeviceId = "";
 
 void setup() {
   Serial.begin(115200);
@@ -42,11 +47,14 @@ void setup() {
   }
 
   deviceRegistration.begin();
-  String deviceId = DeviceRegistration::createDeviceId();
-  bool registered = deviceRegistration.registerIfNeeded(deviceId, "venticool");
+  tempSensor.begin();
+  Serial.printf("Discovered %d temperature sensors\n", tempSensor.getSensorCount());
+  
+  currentDeviceId = DeviceRegistration::createDeviceId();
+  bool registered = deviceRegistration.registerIfNeeded(currentDeviceId, "venticool");
 
   if (registered) {
-    Serial.printf("Device registered or already exists: %s\n", deviceId.c_str());
+    Serial.printf("Device registered or already exists: %s\n", currentDeviceId.c_str());
   } else {
     Serial.println("Device registration failed");
   }
@@ -57,9 +65,11 @@ void setup() {
 void loop() {
   if (firebase.isConnected()) {
     if (!deviceRegistration.syncRemoteRegistration()) {
-      String deviceId = DeviceRegistration::createDeviceId();
-      deviceRegistration.registerIfNeeded(deviceId, "venticool");
+      deviceRegistration.registerIfNeeded(currentDeviceId, "venticool");
     }
+    
+    tempSensor.updateReadings();
+    tempSensor.uploadToFirebase(currentDeviceId);
   }
 
   digitalWrite(LED_PIN, HIGH);
