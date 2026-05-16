@@ -26,3 +26,38 @@ bool FirebaseHelper::sendStatus(const char* path, const char* value) {
   }
   return Firebase.RTDB.setString(&fbdo, path, value);
 }
+
+bool FirebaseHelper::pathExists(const char* path) {
+  if (!connectedFlag) {
+    return false;
+  }
+
+  if (!Firebase.RTDB.getJSON(&fbdo, path)) {
+    return false;
+  }
+
+  return fbdo.jsonData().stringValue.length() > 0;
+}
+
+bool FirebaseHelper::registerDevice(const char* nodePath,
+                                    const char* deviceId,
+                                    const char* deviceName,
+                                    const char* ownerStatus,
+                                    const char* onlineStatus,
+                                    const char* soldStatus) {
+  if (!connectedFlag) {
+    return false;
+  }
+
+  String deviceNode = nodePath;
+  bool ok = true;
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/deviceId").c_str(), deviceId);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/name").c_str(), deviceName);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/owner").c_str(), ownerStatus);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/status").c_str(), onlineStatus);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/online").c_str(), onlineStatus);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/sold").c_str(), soldStatus);
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/registeredBy").c_str(), "device");
+  ok &= Firebase.RTDB.setString(&fbdo, (deviceNode + "/lastSeen").c_str(), String(millis()).c_str());
+  return ok;
+}
