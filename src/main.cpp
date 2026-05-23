@@ -1,12 +1,10 @@
 #include <Arduino.h>
 #include "Secrets.h"
+#include "PIN_config.h"
 #include "wifi/WiFiHelper.h"
 #include "firebase/FirebaseHelper.h"
 #include "device/DeviceRegistration.h"
 #include "sensors/TemperatureSensor.h"
-
-const int LED_PIN = 2;
-const int TEMP_SENSOR_PIN = 4;
 
 WiFiCredentials wifiCredentials = {
   WIFI_SSID,
@@ -23,7 +21,7 @@ FirebaseCredentials fbCredentials = {
 WiFiHelper wifi(wifiCredentials);
 FirebaseHelper firebase(fbCredentials);
 DeviceRegistration deviceRegistration(firebase);
-TemperatureSensor tempSensor(TEMP_SENSOR_PIN, firebase);
+TemperatureSensor tempSensor(TEMP_SENSOR_PIN_P4);
 
 String currentDeviceId = "";
 
@@ -48,7 +46,6 @@ void setup() {
 
   deviceRegistration.begin();
   tempSensor.begin();
-  Serial.printf("Discovered %d temperature sensors\n", tempSensor.getSensorCount());
   
   currentDeviceId = DeviceRegistration::createDeviceId();
   bool registered = deviceRegistration.registerIfNeeded(currentDeviceId, "venticool");
@@ -69,11 +66,11 @@ void loop() {
     }
     
     tempSensor.updateReadings();
-    tempSensor.uploadToFirebase(currentDeviceId);
-  }
-
+  
+  
   digitalWrite(LED_PIN, HIGH);
   delay(2000);
   digitalWrite(LED_PIN, LOW);
   delay(2000);
+}
 }

@@ -1,7 +1,7 @@
 #include "TemperatureSensor.h"
 
-TemperatureSensor::TemperatureSensor(int pin, FirebaseHelper& firebase)
-    : oneWirePin(pin), oneWire(pin), sensors(&oneWire), firebase(firebase) {}
+TemperatureSensor::TemperatureSensor(int pin)
+    : oneWirePin(pin), oneWire(pin), sensors(&oneWire) {}
 
 void TemperatureSensor::begin() {
   sensors.begin();
@@ -49,11 +49,11 @@ String TemperatureSensor::addressToString(DeviceAddress addr) const {
 void TemperatureSensor::updateReadings() {
   unsigned long now = millis();
   
-  static unsigned long lastRead = 0;
-  if (now - lastRead < READ_INTERVAL_MS) {
+  // Check if enough time has passed since last reading (independent per instance)
+  if (now - lastReadMs < READ_INTERVAL_MS) {
     return;
   }
-  lastRead = now;
+  lastReadMs = now;
 
   sensors.requestTemperatures();
   
@@ -62,15 +62,11 @@ void TemperatureSensor::updateReadings() {
     if (temp != DEVICE_DISCONNECTED_C) {
       sensorList[i].temperature = temp;
       sensorList[i].lastReadMs = now;
-      Serial.printf("Sensor %s: %.2f°C\n", sensorList[i].sensorId.c_str(), temp);
+      Serial.printf("[Pin %d] Sensor %s: %.2f°C\n", oneWirePin, sensorList[i].sensorId.c_str(), temp);
     } else {
-      Serial.printf("Sensor %s: DISCONNECTED\n", sensorList[i].sensorId.c_str());
+      Serial.printf("[Pin %d] Sensor %s: DISCONNECTED\n", oneWirePin, sensorList[i].sensorId.c_str());
     }
   }
-}
-
-int TemperatureSensor::getSensorCount() const {
-  return sensorList.size();
 }
 
 const SensorData* TemperatureSensor::getSensor(int index) const {
@@ -84,23 +80,4 @@ void TemperatureSensor::setSensorName(int index, const String& name) {
   if (index >= 0 && index < (int)sensorList.size()) {
     sensorList[index].name = name;
   }
-}
-
-void TemperatureSensor::uploadToFirebase(const String& deviceId) {
-  if (!firebase.isConnected()) {
-    return;
-  }
-
-  for (const auto& sensor : sensorList) {
-    uploadSensorData(deviceId, sensor);
-  }
-}
-
-void TemperatureSensor::uploadSensorData(const String& deviceId, const SensorData& sensor) {
-  String basePath = "/Devices/" + deviceId + "/sensors/" + sensor.sensorId;
-
-  firebase.sendStatus((basePath + "/name").c_str(), sensor.name.c_str());
-  firebase.sendStatus((basePath + "/temperature").c_str(), String(sensor.temperature, 2).c_str());
-  firebase.sendStatus((basePath + "/lastRead").c_str(), String(sensor.lastReadMs).c_str());
-  firebase.sendStatus((basePath + "/sensorId").c_str(), sensor.sensorId.c_str());
 }
